@@ -49,6 +49,29 @@ pub async fn get_employer(pool: &SqlitePool, address: &str) -> sqlx::Result<Opti
         .await
 }
 
+/// Paginates through every indexed employer, ordered by address for a
+/// stable cursor-free "page N of size M" interface - there's no natural
+/// recency ordering (employers aren't indexed in registration order once
+/// deltas start applying to existing rows).
+pub async fn list_employers(
+    pool: &SqlitePool,
+    limit: i64,
+    offset: i64,
+) -> sqlx::Result<Vec<Employer>> {
+    sqlx::query_as::<_, Employer>("SELECT * FROM employers ORDER BY address LIMIT ?1 OFFSET ?2")
+        .bind(limit)
+        .bind(offset)
+        .fetch_all(pool)
+        .await
+}
+
+pub async fn count_employers(pool: &SqlitePool) -> sqlx::Result<i64> {
+    let row: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM employers")
+        .fetch_one(pool)
+        .await?;
+    Ok(row.0)
+}
+
 /// Employee registration/rate-change events carry the full new state, so
 /// this is a replace, not a delta.
 pub async fn upsert_employee(
