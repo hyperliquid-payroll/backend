@@ -292,6 +292,34 @@ async fn create_withdrawal_rejects_a_non_positive_amount() {
 }
 
 #[tokio::test]
+async fn an_oversized_request_body_is_rejected() {
+    let state = test_state("http://unused.example").await;
+    let app = router(state, None);
+
+    // One byte over super::MAX_REQUEST_BODY_BYTES, padded into an
+    // otherwise-valid-shaped JSON body via the asset_code field.
+    let oversized_asset_code = "A".repeat(super::MAX_REQUEST_BODY_BYTES + 1);
+    let request_body = json!({
+        "employee": fake_address(2),
+        "amount": "500",
+        "asset_code": oversized_asset_code,
+    });
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/withdrawals")
+                .header("content-type", "application/json")
+                .body(Body::from(request_body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
+}
+
+#[tokio::test]
 async fn create_withdrawal_marks_failed_when_the_anchor_errors() {
     let anchor_server = MockServer::start().await;
     Mock::given(method("POST"))
