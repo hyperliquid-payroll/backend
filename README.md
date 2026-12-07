@@ -71,8 +71,9 @@ length, checksum) before it reaches a handler. Every error response is
 - branch on `code`, not the free-text message.
 
 The router also carries CORS (configurable via `CORS_ALLOWED_ORIGIN`,
-open by default), a 64KiB request body cap, a 15s request timeout, and
-request tracing.
+open by default), a 64KiB request body cap, a 15s request timeout,
+request tracing, and a random `x-request-id` on every response (for
+correlating a client-reported issue with server logs).
 
 ## Getting started
 
