@@ -141,4 +141,29 @@ mod tests {
             vec!["GCHARLIE"]
         );
     }
+
+    #[tokio::test]
+    async fn list_employees_excludes_removed_ones() {
+        let pool = test_pool().await;
+        repo::apply_employer_delta(&pool, "GEMPLOYER", 1_000, 0)
+            .await
+            .unwrap();
+        repo::upsert_employee(&pool, "GALICE", "GEMPLOYER", 10, 0)
+            .await
+            .unwrap();
+        repo::upsert_employee(&pool, "GBOB", "GEMPLOYER", 20, 0)
+            .await
+            .unwrap();
+        repo::deactivate_employee(&pool, "GBOB").await.unwrap();
+
+        assert_eq!(repo::count_employees(&pool).await.unwrap(), 1);
+        let employees = repo::list_employees(&pool, 50, 0).await.unwrap();
+        assert_eq!(
+            employees
+                .iter()
+                .map(|e| e.address.as_str())
+                .collect::<Vec<_>>(),
+            vec!["GALICE"]
+        );
+    }
 }
