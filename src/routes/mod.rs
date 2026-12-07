@@ -7,15 +7,39 @@ mod status;
 mod tests;
 mod withdrawals;
 
+use std::time::Duration;
+
 use axum::Router;
 use tower_http::cors::{AllowOrigin, CorsLayer};
+use tower_http::limit::RequestBodyLimitLayer;
+use tower_http::timeout::TimeoutLayer;
 use tower_http::trace::TraceLayer;
 
 use crate::state::AppState;
 
+/// No request body here is legitimately large (withdrawal requests are a
+/// handful of fields); this just bounds how much a malicious or buggy
+/// client can make the server buffer.
+const MAX_REQUEST_BODY_BYTES: usize = 64 * 1024;
+
+/// Covers the slowest real dependency a request can hit (the anchor, on
+/// withdrawal creation/refresh) plus margin, so one hung upstream call
+/// can't tie up a connection indefinitely. Exposed as a default rather
+/// than a hardcoded constant so tests can exercise the timeout path
+/// itself without waiting out a real 15s request.
+pub const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
+
 /// `None` allows any origin - fine for a public read API with no
 /// cookie-based auth; `Some(origin)` pins it to exactly that origin.
 pub fn router(state: AppState, cors_allowed_origin: Option<String>) -> Router {
+    router_with_timeout(state, cors_allowed_origin, DEFAULT_REQUEST_TIMEOUT)
+}
+
+pub fn router_with_timeout(
+    state: AppState,
+    cors_allowed_origin: Option<String>,
+    request_timeout: Duration,
+) -> Router {
     let cors = match cors_allowed_origin {
         Some(origin) => CorsLayer::new().allow_origin(
             origin
@@ -34,6 +58,8 @@ pub fn router(state: AppState, cors_allowed_origin: Option<String>) -> Router {
         .merge(status::router())
         .merge(withdrawals::router())
         .with_state(state)
+        .layer(RequestBodyLimitLayer::new(MAX_REQUEST_BODY_BYTES))
+        .layer(TimeoutLayer::new(request_timeout))
         .layer(TraceLayer::new_for_http())
         .layer(cors)
 }
