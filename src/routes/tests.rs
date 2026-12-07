@@ -128,6 +128,57 @@ async fn each_response_carries_a_unique_x_request_id() {
 }
 
 #[tokio::test]
+async fn openapi_json_lists_every_route() {
+    let state = test_state("http://unused.example").await;
+    let app = router(state, None);
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/api-docs/openapi.json")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = body_json(response).await;
+    let paths = body["paths"].as_object().unwrap();
+    for path in [
+        "/healthz",
+        "/status",
+        "/employers",
+        "/employers/{address}",
+        "/employees",
+        "/employees/{address}",
+        "/events",
+        "/withdrawals",
+        "/withdrawals/{id}",
+    ] {
+        assert!(paths.contains_key(path), "missing path: {path}");
+    }
+}
+
+#[tokio::test]
+async fn swagger_ui_is_served() {
+    let state = test_state("http://unused.example").await;
+    let app = router(state, None);
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/swagger-ui/")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
 async fn healthz_returns_ok() {
     let state = test_state("http://unused.example").await;
     let app = router(state, None);
