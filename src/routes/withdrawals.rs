@@ -8,6 +8,7 @@ use crate::db::models::{Withdrawal, WithdrawalStatus};
 use crate::db::repo;
 use crate::error::AppError;
 use crate::state::AppState;
+use crate::validation::validate_stellar_address;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -27,6 +28,12 @@ async fn create_withdrawal(
     State(state): State<AppState>,
     Json(req): Json<CreateWithdrawalRequest>,
 ) -> Result<Json<Withdrawal>, AppError> {
+    validate_stellar_address(&req.employee)?;
+    if req.asset_code.trim().is_empty() {
+        return Err(AppError::BadRequest(
+            "asset_code must not be empty".to_string(),
+        ));
+    }
     let amount = req
         .amount
         .parse::<i128>()
@@ -150,6 +157,7 @@ async fn list_withdrawals(
     State(state): State<AppState>,
     Path(address): Path<String>,
 ) -> Result<Json<Vec<Withdrawal>>, AppError> {
+    validate_stellar_address(&address)?;
     let withdrawals = repo::list_withdrawals_for_employee(&state.pool, &address).await?;
     Ok(Json(withdrawals))
 }

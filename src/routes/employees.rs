@@ -7,6 +7,7 @@ use crate::db::models::{parse_amount, Employee};
 use crate::db::repo;
 use crate::error::AppError;
 use crate::state::AppState;
+use crate::validation::validate_stellar_address;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -36,6 +37,7 @@ async fn get_employee(
     Path(address): Path<String>,
     Query(query): Query<ListEmployeesQuery>,
 ) -> Result<Json<EmployeeView>, AppError> {
+    validate_stellar_address(&address)?;
     let employee = repo::get_employee(&state.pool, &address)
         .await?
         .ok_or_else(|| AppError::NotFound(format!("no employee indexed for {address}")))?;
@@ -52,6 +54,7 @@ async fn list_employees(
     State(state): State<AppState>,
     Path(employer_address): Path<String>,
 ) -> Result<Json<Vec<EmployeeView>>, AppError> {
+    validate_stellar_address(&employer_address)?;
     let employer = repo::get_employer(&state.pool, &employer_address).await?;
     let employees = repo::list_employees_for_employer(&state.pool, &employer_address).await?;
     let views = employees
