@@ -128,6 +128,29 @@ pub async fn list_employees_for_employer(
     .await
 }
 
+/// Paginates through every active employee across all employers, ordered
+/// by address.
+pub async fn list_employees(
+    pool: &SqlitePool,
+    limit: i64,
+    offset: i64,
+) -> sqlx::Result<Vec<Employee>> {
+    sqlx::query_as::<_, Employee>(
+        "SELECT * FROM employees WHERE active = 1 ORDER BY address LIMIT ?1 OFFSET ?2",
+    )
+    .bind(limit)
+    .bind(offset)
+    .fetch_all(pool)
+    .await
+}
+
+pub async fn count_employees(pool: &SqlitePool) -> sqlx::Result<i64> {
+    let row: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM employees WHERE active = 1")
+        .fetch_one(pool)
+        .await?;
+    Ok(row.0)
+}
+
 #[allow(clippy::too_many_arguments)]
 pub async fn insert_vault_event(
     pool: &SqlitePool,
