@@ -97,6 +97,47 @@ async fn healthz_returns_ok() {
 }
 
 #[tokio::test]
+async fn status_reports_null_cursor_before_any_poll() {
+    let state = test_state("http://unused.example").await;
+    let app = router(state, None);
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/status")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = body_json(response).await;
+    assert_eq!(body["last_indexed_ledger"], Value::Null);
+    assert_eq!(body["last_event_indexed_at"], Value::Null);
+}
+
+#[tokio::test]
+async fn status_reports_the_cursor_once_set() {
+    let state = test_state("http://unused.example").await;
+    repo::set_cursor(&state.pool, 42).await.unwrap();
+    let app = router(state, None);
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/status")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    let body = body_json(response).await;
+    assert_eq!(body["last_indexed_ledger"], 42);
+}
+
+#[tokio::test]
 async fn get_unknown_employer_is_404_with_an_error_body() {
     let state = test_state("http://unused.example").await;
     let app = router(state, None);
