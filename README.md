@@ -65,6 +65,10 @@ see the comment on that function.
 | `GET /withdrawals/:id?refresh=true` | Withdrawal status; `refresh` polls the anchor for the latest. |
 | `GET /employees/:address/withdrawals` | A worker's withdrawal history. |
 
+Interactive docs (and the raw spec) are generated from the same
+`#[utoipa::path]` annotations on each handler, so they can't drift from
+the actual routes: `GET /swagger-ui/` (try-it-out UI), `GET /api-docs/openapi.json` (the spec itself).
+
 Every address input is validated as a real Stellar strkey (prefix,
 length, checksum) before it reaches a handler. Every error response is
 `{"error": "...", "code": "NOT_FOUND" | "BAD_REQUEST" | "UPSTREAM_ERROR" | "INTERNAL_ERROR"}`
