@@ -19,7 +19,7 @@ chrono = { version = "0.4", features = ["serde"] }
 stellar-xdr = { version = "21.2.0", features = ["curr", "base64"] }
 stellar-strkey = "0.0.8"
 uuid = { version = "1", features = ["v4"] }
-tower-http = { version = "0.5", features = ["cors", "trace", "limit", "timeout", "request-id"] }
+tower-http = { version = "0.5", features = ["cors", "trace", "limit", "timeout", "request-id", "compression-gzip"] }
 tower = { version = "0.4", features = ["util"] }
 utoipa = { version = "4", features = ["axum_extras"] }
 utoipa-swagger-ui = { version = "7", features = ["axum"] }
