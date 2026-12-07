@@ -60,7 +60,7 @@ see the comment on that function.
 | `GET /employers/:address/employees` | That employer's active streams. |
 | `GET /employees?limit=&offset=` | Paginated list of active employees across every employer. |
 | `GET /employees/:address` | A stream's config plus an estimated claimable amount. |
-| `GET /events?limit=` | Raw indexed event log, newest first. |
+| `GET /events?limit=&offset=` | Raw indexed event log, newest first, with a total count. |
 | `POST /withdrawals` | `{employee, amount, asset_code}` -> starts a SEP-24 interactive withdrawal. |
 | `GET /withdrawals/:id?refresh=true` | Withdrawal status; `refresh` polls the anchor for the latest. |
 | `GET /employees/:address/withdrawals` | A worker's withdrawal history. |
