@@ -2,6 +2,7 @@ use axum::extract::{Path, Query, State};
 use axum::routing::get;
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
+use utoipa::{IntoParams, ToSchema};
 
 use crate::db::models::{parse_amount, Employee};
 use crate::db::repo;
@@ -19,7 +20,7 @@ pub fn router() -> Router<AppState> {
         .route("/employees", get(list_all_employees))
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 struct EmployeeView {
     #[serde(flatten)]
     employee: Employee,
@@ -30,12 +31,23 @@ struct EmployeeView {
     estimated_claimable: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, IntoParams)]
 struct ListEmployeesQuery {
     #[serde(default)]
     now: Option<i64>,
 }
 
+#[utoipa::path(get, path = "/employees/{address}", tag = "employees",
+    params(
+        ("address" = String, Path, description = "Stellar address"),
+        ListEmployeesQuery,
+    ),
+    responses(
+        (status = 200, description = "Stream config + estimated claimable", body = EmployeeView),
+        (status = 404, description = "Not indexed"),
+        (status = 400, description = "Malformed address"),
+    ),
+)]
 async fn get_employee(
     State(state): State<AppState>,
     Path(address): Path<String>,
@@ -54,6 +66,10 @@ async fn get_employee(
     Ok(Json(view))
 }
 
+#[utoipa::path(get, path = "/employers/{address}/employees", tag = "employees",
+    params(("address" = String, Path, description = "Employer's Stellar address")),
+    responses((status = 200, description = "That employer's active streams", body = [EmployeeView])),
+)]
 async fn list_employees_for_employer(
     State(state): State<AppState>,
     Path(employer_address): Path<String>,
@@ -68,7 +84,7 @@ async fn list_employees_for_employer(
     Ok(Json(views))
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, IntoParams)]
 struct ListAllEmployeesQuery {
     #[serde(default = "default_limit")]
     limit: i64,
@@ -82,7 +98,7 @@ fn default_limit() -> i64 {
 
 const MAX_LIMIT: i64 = 500;
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 struct ListAllEmployeesResponse {
     employees: Vec<EmployeeView>,
     total: i64,
@@ -92,6 +108,10 @@ struct ListAllEmployeesResponse {
 /// each one's employer balance individually (one query per row) rather
 /// than a join, since this is an admin/ops visibility endpoint, not a
 /// hot path - correctness over a few extra queries at this volume.
+#[utoipa::path(get, path = "/employees", tag = "employees",
+    params(ListAllEmployeesQuery),
+    responses((status = 200, description = "Paginated employee list", body = ListAllEmployeesResponse)),
+)]
 async fn list_all_employees(
     State(state): State<AppState>,
     Query(query): Query<ListAllEmployeesQuery>,
