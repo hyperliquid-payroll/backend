@@ -32,10 +32,40 @@ async fn main() -> anyhow::Result<()> {
         anchor: anchor::AnchorClient::new(cfg.anchor_base_url.clone()),
         anchor_auth_token: cfg.anchor_auth_token.clone(),
     };
-    let app: Router = routes::router(app_state);
+    let app: Router = routes::router(app_state, cfg.cors_allowed_origin.clone());
 
     tracing::info!("treasury-router listening on {}", cfg.bind_addr);
     let listener = tokio::net::TcpListener::bind(&cfg.bind_addr).await?;
-    axum::serve(listener, app).await?;
+    axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown_signal())
+        .await?;
     Ok(())
+}
+
+/// Resolves on SIGINT (ctrl-c) or SIGTERM (what `docker stop`/most
+/// orchestrators send), so in-flight requests get a chance to finish
+/// instead of being dropped mid-response.
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        tokio::signal::ctrl_c()
+            .await
+            .expect("failed to install SIGINT handler");
+    };
+
+    #[cfg(unix)]
+    let terminate = async {
+        tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+            .expect("failed to install SIGTERM handler")
+            .recv()
+            .await;
+    };
+
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+
+    tokio::select! {
+        _ = ctrl_c => {},
+        _ = terminate => {},
+    }
+    tracing::info!("shutdown signal received, draining in-flight requests");
 }
