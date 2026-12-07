@@ -14,7 +14,7 @@ tracing-subscriber = "0.3"
 dotenvy = "0.15"
 anyhow = "1"
 sqlx = { version = "0.7", features = ["runtime-tokio", "sqlite"] }
-reqwest = { version = "0.12", features = ["json"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 chrono = { version = "0.4", features = ["serde"] }
 stellar-xdr = { version = "21.2.0", features = ["curr", "base64"] }
 stellar-strkey = "0.0.8"
