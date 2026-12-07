@@ -107,7 +107,10 @@ mod tests {
 
         let withdrawal = repo::get_withdrawal(&pool, "wd-1").await.unwrap().unwrap();
         assert_eq!(withdrawal.status, "anchor_pending");
-        assert_eq!(withdrawal.anchor_transaction_id, Some("anchor-tx-1".to_string()));
+        assert_eq!(
+            withdrawal.anchor_transaction_id,
+            Some("anchor-tx-1".to_string())
+        );
 
         let for_employee = repo::list_withdrawals_for_employee(&pool, "GEMPLOYEE")
             .await
