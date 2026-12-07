@@ -2,6 +2,7 @@ use axum::extract::State;
 use axum::routing::get;
 use axum::{Json, Router};
 use serde::Serialize;
+use utoipa::ToSchema;
 
 use crate::db::repo;
 use crate::error::AppError;
@@ -11,8 +12,8 @@ pub fn router() -> Router<AppState> {
     Router::new().route("/status", get(status))
 }
 
-#[derive(Debug, Serialize)]
-struct StatusView {
+#[derive(Debug, Serialize, ToSchema)]
+pub struct StatusView {
     /// Last ledger the indexer has fully processed. `None` means it
     /// hasn't completed a single poll cycle yet.
     last_indexed_ledger: Option<i64>,
@@ -21,6 +22,9 @@ struct StatusView {
     last_event_indexed_at: Option<String>,
 }
 
+#[utoipa::path(get, path = "/status", tag = "status", responses(
+    (status = 200, description = "Indexer health", body = StatusView),
+))]
 async fn status(State(state): State<AppState>) -> Result<Json<StatusView>, AppError> {
     let last_indexed_ledger = repo::get_cursor(&state.pool).await?;
     let last_event_indexed_at = repo::list_recent_events(&state.pool, 1, 0)
