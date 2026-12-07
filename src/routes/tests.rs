@@ -254,6 +254,41 @@ async fn list_employers_paginates_and_reports_total() {
 }
 
 #[tokio::test]
+async fn list_all_employees_excludes_removed_and_reports_total() {
+    let state = test_state("http://unused.example").await;
+    let employer = fake_address(1);
+    repo::apply_employer_delta(&state.pool, &employer, 1_000, 0)
+        .await
+        .unwrap();
+    repo::upsert_employee(&state.pool, &fake_address(2), &employer, 10, 0)
+        .await
+        .unwrap();
+    repo::upsert_employee(&state.pool, &fake_address(3), &employer, 20, 0)
+        .await
+        .unwrap();
+    repo::deactivate_employee(&state.pool, &fake_address(3))
+        .await
+        .unwrap();
+    let app = router(state, None);
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/employees")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = body_json(response).await;
+    assert_eq!(body["total"], 1);
+    assert_eq!(body["employees"].as_array().unwrap().len(), 1);
+    assert_eq!(body["employees"][0]["address"], fake_address(2));
+}
+
+#[tokio::test]
 async fn create_withdrawal_calls_the_anchor_and_stores_the_interactive_url() {
     let anchor_server = MockServer::start().await;
     Mock::given(method("POST"))
