@@ -30,9 +30,56 @@ async fn body_json(response: axum::response::Response) -> Value {
 }
 
 #[tokio::test]
+async fn cors_headers_are_present_for_a_browser_request() {
+    let state = test_state("http://unused.example").await;
+    let app = router(state, None);
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/healthz")
+                .header("Origin", "https://app.example.com")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(response
+        .headers()
+        .contains_key("access-control-allow-origin"));
+}
+
+#[tokio::test]
+async fn cors_can_be_pinned_to_a_specific_origin() {
+    let state = test_state("http://unused.example").await;
+    let app = router(state, Some("https://app.example.com".to_string()));
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/healthz")
+                .header("Origin", "https://app.example.com")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(
+        response
+            .headers()
+            .get("access-control-allow-origin")
+            .unwrap(),
+        "https://app.example.com"
+    );
+}
+
+#[tokio::test]
 async fn healthz_returns_ok() {
     let state = test_state("http://unused.example").await;
-    let app = router(state);
+    let app = router(state, None);
 
     let response = app
         .oneshot(
@@ -52,7 +99,7 @@ async fn healthz_returns_ok() {
 #[tokio::test]
 async fn get_unknown_employer_is_404_with_an_error_body() {
     let state = test_state("http://unused.example").await;
-    let app = router(state);
+    let app = router(state, None);
 
     let response = app
         .oneshot(
@@ -78,7 +125,7 @@ async fn employer_and_their_employees_round_trip() {
     repo::upsert_employee(&state.pool, "GEMPLOYEE", "GEMPLOYER", 10, 0)
         .await
         .unwrap();
-    let app = router(state);
+    let app = router(state, None);
 
     let response = app
         .clone()
@@ -123,7 +170,7 @@ async fn create_withdrawal_calls_the_anchor_and_stores_the_interactive_url() {
         .await;
 
     let state = test_state(anchor_server.uri()).await;
-    let app = router(state);
+    let app = router(state, None);
 
     let request_body = json!({
         "employee": "GEMPLOYEE",
@@ -155,7 +202,7 @@ async fn create_withdrawal_calls_the_anchor_and_stores_the_interactive_url() {
 #[tokio::test]
 async fn create_withdrawal_rejects_a_non_positive_amount() {
     let state = test_state("http://unused.example").await;
-    let app = router(state);
+    let app = router(state, None);
 
     let request_body = json!({ "employee": "GEMPLOYEE", "amount": "0", "asset_code": "USDC" });
     let response = app
@@ -183,7 +230,7 @@ async fn create_withdrawal_marks_failed_when_the_anchor_errors() {
         .await;
 
     let state = test_state(anchor_server.uri()).await;
-    let app = router(state);
+    let app = router(state, None);
 
     let request_body = json!({ "employee": "GEMPLOYEE", "amount": "500", "asset_code": "USDC" });
     let response = app
