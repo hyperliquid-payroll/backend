@@ -2,6 +2,7 @@ use axum::extract::{Query, State};
 use axum::routing::get;
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
+use utoipa::{IntoParams, ToSchema};
 
 use crate::db::models::VaultEvent;
 use crate::db::repo;
@@ -12,7 +13,7 @@ pub fn router() -> Router<AppState> {
     Router::new().route("/events", get(list_events))
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, IntoParams)]
 struct ListEventsQuery {
     #[serde(default = "default_limit")]
     limit: i64,
@@ -26,12 +27,16 @@ fn default_limit() -> i64 {
 
 const MAX_LIMIT: i64 = 500;
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 struct ListEventsResponse {
     events: Vec<VaultEvent>,
     total: i64,
 }
 
+#[utoipa::path(get, path = "/events", tag = "events",
+    params(ListEventsQuery),
+    responses((status = 200, description = "Raw indexed event log, newest first", body = ListEventsResponse)),
+)]
 async fn list_events(
     State(state): State<AppState>,
     Query(query): Query<ListEventsQuery>,
