@@ -166,4 +166,33 @@ mod tests {
             vec!["GALICE"]
         );
     }
+
+    #[tokio::test]
+    async fn list_recent_events_is_newest_first_and_paginates() {
+        let pool = test_pool().await;
+        for i in 1..=3 {
+            repo::insert_vault_event(
+                &pool,
+                i,
+                "2024-01-01T00:00:00Z",
+                "tx",
+                "deposit",
+                "[]",
+                "{}",
+            )
+            .await
+            .unwrap();
+        }
+
+        assert_eq!(repo::count_events(&pool).await.unwrap(), 3);
+
+        let page1 = repo::list_recent_events(&pool, 2, 0).await.unwrap();
+        assert_eq!(
+            page1.iter().map(|e| e.ledger).collect::<Vec<_>>(),
+            vec![3, 2]
+        );
+
+        let page2 = repo::list_recent_events(&pool, 2, 2).await.unwrap();
+        assert_eq!(page2.iter().map(|e| e.ledger).collect::<Vec<_>>(), vec![1]);
+    }
 }
