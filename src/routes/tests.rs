@@ -148,6 +148,42 @@ async fn healthz_returns_ok() {
 }
 
 #[tokio::test]
+async fn list_events_paginates_newest_first_with_total() {
+    let state = test_state("http://unused.example").await;
+    for i in 1..=3 {
+        repo::insert_vault_event(
+            &state.pool,
+            i,
+            "2024-01-01T00:00:00Z",
+            "tx",
+            "deposit",
+            "[]",
+            "{}",
+        )
+        .await
+        .unwrap();
+    }
+    let app = router(state, None);
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/events?limit=2&offset=0")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = body_json(response).await;
+    assert_eq!(body["total"], 3);
+    let events = body["events"].as_array().unwrap();
+    assert_eq!(events.len(), 2);
+    assert_eq!(events[0]["ledger"], 3); // newest first
+}
+
+#[tokio::test]
 async fn status_reports_null_cursor_before_any_poll() {
     let state = test_state("http://unused.example").await;
     let app = router(state, None);
