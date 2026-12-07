@@ -11,6 +11,9 @@ pub struct Config {
     pub poll_interval_secs: u64,
     /// Base URL of the SEP-24 anchor withdrawals are brokered through.
     pub anchor_base_url: String,
+    /// SEP-10 isn't implemented yet; this JWT must be obtained
+    /// out-of-band until it is. See src/anchor/mod.rs.
+    pub anchor_auth_token: String,
 }
 
 impl Config {
@@ -32,6 +35,7 @@ impl Config {
                 .unwrap_or(5),
             anchor_base_url: std::env::var("ANCHOR_BASE_URL")
                 .unwrap_or_else(|_| "https://testanchor.stellar.org".into()),
+            anchor_auth_token: std::env::var("ANCHOR_AUTH_TOKEN").unwrap_or_default(),
         })
     }
 }
