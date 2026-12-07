@@ -10,7 +10,9 @@ use tower::ServiceExt;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-use super::router;
+use std::time::Duration;
+
+use super::{router, router_with_timeout};
 use crate::anchor::AnchorClient;
 use crate::db::repo;
 use crate::state::AppState;
@@ -320,4 +322,44 @@ async fn create_withdrawal_marks_failed_when_the_anchor_errors() {
     assert_eq!(response.status(), StatusCode::OK);
     let body = body_json(response).await;
     assert_eq!(body["status"], "failed");
+}
+
+#[tokio::test]
+async fn a_request_that_outlasts_the_timeout_gets_an_error_response_not_a_hang() {
+    let anchor_server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/transactions/withdraw/interactive"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_delay(Duration::from_millis(200))
+                .set_body_json(json!({
+                    "type": "interactive_customer_info_needed",
+                    "url": "https://anchor.example/interactive",
+                    "id": "anchor-tx-1",
+                })),
+        )
+        .mount(&anchor_server)
+        .await;
+
+    let state = test_state(anchor_server.uri()).await;
+    // Far shorter than the anchor's 200ms delay, so the timeout fires first.
+    let app = router_with_timeout(state, None, Duration::from_millis(20));
+
+    let request_body =
+        json!({ "employee": fake_address(2), "amount": "500", "asset_code": "USDC" });
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/withdrawals")
+                .header("content-type", "application/json")
+                .body(Body::from(request_body.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    // axum's TimeoutLayer maps an elapsed timeout to 408, not a hang or
+    // a 500 that would look like our own handler crashed.
+    assert_eq!(response.status(), StatusCode::REQUEST_TIMEOUT);
 }
