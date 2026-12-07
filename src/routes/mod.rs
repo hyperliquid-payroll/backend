@@ -2,6 +2,8 @@ mod employees;
 mod employers;
 mod events;
 mod health;
+#[cfg(test)]
+mod tests;
 mod withdrawals;
 
 use axum::Router;
