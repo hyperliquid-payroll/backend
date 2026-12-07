@@ -1,7 +1,19 @@
+mod employees;
+mod employers;
+mod events;
 mod health;
+mod withdrawals;
 
 use axum::Router;
 
-pub fn router() -> Router {
-    Router::new().merge(health::router())
+use crate::state::AppState;
+
+pub fn router(state: AppState) -> Router {
+    Router::new()
+        .merge(health::router())
+        .merge(employers::router())
+        .merge(employees::router())
+        .merge(events::router())
+        .merge(withdrawals::router())
+        .with_state(state)
 }

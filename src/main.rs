@@ -27,7 +27,12 @@ async fn main() -> anyhow::Result<()> {
         indexer::poll::run(indexer_pool, rpc, vault_contract_id, poll_interval).await;
     });
 
-    let app = Router::new().merge(routes::router());
+    let app_state = state::AppState {
+        pool: pool.clone(),
+        anchor: anchor::AnchorClient::new(cfg.anchor_base_url.clone()),
+        anchor_auth_token: cfg.anchor_auth_token.clone(),
+    };
+    let app: Router = routes::router(app_state);
 
     tracing::info!("treasury-router listening on {}", cfg.bind_addr);
     let listener = tokio::net::TcpListener::bind(&cfg.bind_addr).await?;

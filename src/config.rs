@@ -4,6 +4,10 @@ pub struct Config {
     pub bind_addr: String,
     pub database_url: String,
     pub soroban_rpc_url: String,
+    /// Reserved for when this service builds/verifies Stellar
+    /// transactions directly (e.g. a SEP-10 challenge, once that lands -
+    /// see src/anchor/mod.rs). Not read yet.
+    #[allow(dead_code)]
     pub network_passphrase: String,
     /// Contract address of the deployed payroll_vault instance to index.
     pub vault_contract_id: String,
