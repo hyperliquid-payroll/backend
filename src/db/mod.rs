@@ -2,16 +2,25 @@ pub mod models;
 pub mod repo;
 
 use anyhow::{Context, Result};
-use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
+use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
 use sqlx::SqlitePool;
 use std::str::FromStr;
+use std::time::Duration;
 
 /// Opens (creating if needed) the sqlite database at `database_url` and
 /// runs any pending migrations.
 pub async fn connect(database_url: &str) -> Result<SqlitePool> {
     let options = SqliteConnectOptions::from_str(database_url)
         .with_context(|| format!("invalid DATABASE_URL: {database_url}"))?
-        .create_if_missing(true);
+        .create_if_missing(true)
+        // WAL lets readers (API handlers) and the one writer (indexer, or
+        // an API write) proceed concurrently instead of blocking on each
+        // other; busy_timeout then covers writer-vs-writer contention by
+        // retrying internally instead of failing immediately with
+        // SQLITE_BUSY, which a multi-connection pool hits constantly
+        // under the default journal mode.
+        .journal_mode(SqliteJournalMode::Wal)
+        .busy_timeout(Duration::from_secs(5));
 
     let pool = SqlitePoolOptions::new()
         .max_connections(5)
@@ -33,6 +42,38 @@ mod tests {
 
     async fn test_pool() -> SqlitePool {
         connect("sqlite::memory:").await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn concurrent_writers_do_not_hit_database_is_locked() {
+        // In-memory databases don't exercise file-level locking the way
+        // WAL mode is meant to help with, so this uses a real temp file -
+        // the scenario the pool's 5 connections actually hit in
+        // production when the indexer and an API write land at once.
+        let path = std::env::temp_dir().join(format!(
+            "treasury-router-wal-test-{}.sqlite",
+            uuid::Uuid::new_v4()
+        ));
+        let database_url = format!("sqlite://{}", path.display());
+        let pool = connect(&database_url).await.unwrap();
+
+        let mut handles = Vec::new();
+        for i in 0..20 {
+            let pool = pool.clone();
+            handles.push(tokio::spawn(async move {
+                repo::apply_employer_delta(&pool, &format!("GCONCURRENT{i}"), 100, 0).await
+            }));
+        }
+        for handle in handles {
+            handle.await.unwrap().unwrap();
+        }
+
+        assert_eq!(repo::count_employers(&pool).await.unwrap(), 20);
+
+        drop(pool);
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(format!("{}-wal", path.display()));
+        let _ = std::fs::remove_file(format!("{}-shm", path.display()));
     }
 
     #[tokio::test]
