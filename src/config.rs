@@ -18,6 +18,10 @@ pub struct Config {
     /// SEP-10 isn't implemented yet; this JWT must be obtained
     /// out-of-band until it is. See src/anchor/mod.rs.
     pub anchor_auth_token: String,
+    /// Exact origin (e.g. https://app.example.com) to allow via CORS.
+    /// Unset means "allow any origin" - fine for a public read API with
+    /// no cookie-based auth, but worth pinning down in production.
+    pub cors_allowed_origin: Option<String>,
 }
 
 impl Config {
@@ -40,6 +44,7 @@ impl Config {
             anchor_base_url: std::env::var("ANCHOR_BASE_URL")
                 .unwrap_or_else(|_| "https://testanchor.stellar.org".into()),
             anchor_auth_token: std::env::var("ANCHOR_AUTH_TOKEN").unwrap_or_default(),
+            cors_allowed_origin: std::env::var("CORS_ALLOWED_ORIGIN").ok(),
         })
     }
 }
