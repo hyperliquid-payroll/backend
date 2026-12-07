@@ -29,6 +29,13 @@ async fn body_json(response: axum::response::Response) -> Value {
     serde_json::from_slice(&bytes).unwrap()
 }
 
+/// A syntactically valid (checksum-correct) Stellar account address, so
+/// route-level address validation doesn't reject these fixtures the way
+/// it would reject a placeholder string like "GEMPLOYER".
+fn fake_address(byte: u8) -> String {
+    stellar_strkey::ed25519::PublicKey([byte; 32]).to_string()
+}
+
 #[tokio::test]
 async fn cors_headers_are_present_for_a_browser_request() {
     let state = test_state("http://unused.example").await;
@@ -141,11 +148,12 @@ async fn status_reports_the_cursor_once_set() {
 async fn get_unknown_employer_is_404_with_an_error_body() {
     let state = test_state("http://unused.example").await;
     let app = router(state, None);
+    let unknown = fake_address(99);
 
     let response = app
         .oneshot(
             Request::builder()
-                .uri("/employers/GUNKNOWN")
+                .uri(format!("/employers/{unknown}"))
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -154,16 +162,36 @@ async fn get_unknown_employer_is_404_with_an_error_body() {
 
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     let body = body_json(response).await;
-    assert!(body["error"].as_str().unwrap().contains("GUNKNOWN"));
+    assert!(body["error"].as_str().unwrap().contains(&unknown));
+}
+
+#[tokio::test]
+async fn malformed_address_is_400_not_404() {
+    let state = test_state("http://unused.example").await;
+    let app = router(state, None);
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/employers/not-a-real-address")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]
 async fn employer_and_their_employees_round_trip() {
     let state = test_state("http://unused.example").await;
-    repo::apply_employer_delta(&state.pool, "GEMPLOYER", 1_000, 0)
+    let employer = fake_address(1);
+    let employee = fake_address(2);
+    repo::apply_employer_delta(&state.pool, &employer, 1_000, 0)
         .await
         .unwrap();
-    repo::upsert_employee(&state.pool, "GEMPLOYEE", "GEMPLOYER", 10, 0)
+    repo::upsert_employee(&state.pool, &employee, &employer, 10, 0)
         .await
         .unwrap();
     let app = router(state, None);
@@ -172,7 +200,7 @@ async fn employer_and_their_employees_round_trip() {
         .clone()
         .oneshot(
             Request::builder()
-                .uri("/employers/GEMPLOYER")
+                .uri(format!("/employers/{employer}"))
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -185,7 +213,7 @@ async fn employer_and_their_employees_round_trip() {
     let response = app
         .oneshot(
             Request::builder()
-                .uri("/employers/GEMPLOYER/employees")
+                .uri(format!("/employers/{employer}/employees"))
                 .body(Body::empty())
                 .unwrap(),
         )
@@ -194,7 +222,7 @@ async fn employer_and_their_employees_round_trip() {
     assert_eq!(response.status(), StatusCode::OK);
     let body = body_json(response).await;
     assert_eq!(body.as_array().unwrap().len(), 1);
-    assert_eq!(body[0]["address"], "GEMPLOYEE");
+    assert_eq!(body[0]["address"], employee);
 }
 
 #[tokio::test]
@@ -214,7 +242,7 @@ async fn create_withdrawal_calls_the_anchor_and_stores_the_interactive_url() {
     let app = router(state, None);
 
     let request_body = json!({
-        "employee": "GEMPLOYEE",
+        "employee": fake_address(2),
         "amount": "500",
         "asset_code": "USDC",
     });
@@ -245,7 +273,7 @@ async fn create_withdrawal_rejects_a_non_positive_amount() {
     let state = test_state("http://unused.example").await;
     let app = router(state, None);
 
-    let request_body = json!({ "employee": "GEMPLOYEE", "amount": "0", "asset_code": "USDC" });
+    let request_body = json!({ "employee": fake_address(2), "amount": "0", "asset_code": "USDC" });
     let response = app
         .oneshot(
             Request::builder()
@@ -273,7 +301,8 @@ async fn create_withdrawal_marks_failed_when_the_anchor_errors() {
     let state = test_state(anchor_server.uri()).await;
     let app = router(state, None);
 
-    let request_body = json!({ "employee": "GEMPLOYEE", "amount": "500", "asset_code": "USDC" });
+    let request_body =
+        json!({ "employee": fake_address(2), "amount": "500", "asset_code": "USDC" });
     let response = app
         .oneshot(
             Request::builder()
