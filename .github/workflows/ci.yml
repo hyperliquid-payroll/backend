@@ -17,3 +17,9 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo build --release
       - run: cargo test
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t treasury-router:ci .
