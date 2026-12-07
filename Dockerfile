@@ -14,13 +14,17 @@ COPY src ./src
 RUN touch src/main.rs && cargo build --release
 
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=builder /app/target/release/treasury-router ./treasury-router
 COPY migrations ./migrations
 
 EXPOSE 8080
+# /healthz actually checks database connectivity (see src/routes/health.rs),
+# so this catches a wedged DB connection, not just "the process exists".
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s \
+    CMD curl -f http://localhost:8080/healthz || exit 1
 # SIGTERM (what `docker stop` sends) is handled for graceful shutdown -
 # see shutdown_signal() in src/main.rs.
 ENTRYPOINT ["./treasury-router"]
