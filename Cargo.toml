@@ -17,6 +17,7 @@ sqlx = { version = "0.7", features = ["runtime-tokio", "sqlite"] }
 reqwest = { version = "0.12", features = ["json"] }
 chrono = { version = "0.4", features = ["serde"] }
 stellar-xdr = { version = "21.2.0", features = ["curr", "base64"] }
+stellar-strkey = "0.0.8"
 
 [dev-dependencies]
 wiremock = "0.6"

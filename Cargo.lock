@@ -2401,6 +2401,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sqlx",
+ "stellar-strkey",
  "stellar-xdr",
  "tokio",
  "tracing",
