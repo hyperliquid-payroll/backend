@@ -2,6 +2,7 @@ mod employees;
 mod employers;
 mod events;
 mod health;
+mod status;
 #[cfg(test)]
 mod tests;
 mod withdrawals;
@@ -30,6 +31,7 @@ pub fn router(state: AppState, cors_allowed_origin: Option<String>) -> Router {
         .merge(employers::router())
         .merge(employees::router())
         .merge(events::router())
+        .merge(status::router())
         .merge(withdrawals::router())
         .with_state(state)
         .layer(TraceLayer::new_for_http())
