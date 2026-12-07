@@ -66,7 +66,10 @@ mod tests {
 
     #[test]
     fn falls_back_to_the_default_on_a_malformed_value() {
-        assert_eq!(parse_poll_interval_secs(Some("not-a-number".to_string())), 5);
+        assert_eq!(
+            parse_poll_interval_secs(Some("not-a-number".to_string())),
+            5
+        );
     }
 
     #[test]

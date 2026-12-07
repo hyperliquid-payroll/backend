@@ -213,7 +213,9 @@ mod tests {
             .and(path("/"))
             .respond_with(
                 ResponseTemplate::new(200)
-                    .set_body_json(json!({ "jsonrpc": "2.0", "id": 1, "result": { "sequence": 1 } }))
+                    .set_body_json(
+                        json!({ "jsonrpc": "2.0", "id": 1, "result": { "sequence": 1 } }),
+                    )
                     .set_delay(Duration::from_secs(60)),
             )
             .mount(&server)

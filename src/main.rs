@@ -27,7 +27,14 @@ async fn main() -> anyhow::Result<()> {
     let poll_interval = Duration::from_secs(cfg.poll_interval_secs);
     let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
     let indexer_handle = tokio::spawn(async move {
-        indexer::poll::run(indexer_pool, rpc, vault_contract_id, poll_interval, shutdown_rx).await;
+        indexer::poll::run(
+            indexer_pool,
+            rpc,
+            vault_contract_id,
+            poll_interval,
+            shutdown_rx,
+        )
+        .await;
     });
 
     let app_state = state::AppState {
