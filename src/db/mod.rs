@@ -117,4 +117,28 @@ mod tests {
             .unwrap();
         assert_eq!(for_employee.len(), 1);
     }
+
+    #[tokio::test]
+    async fn list_employers_is_ordered_and_paginates() {
+        let pool = test_pool().await;
+        for address in ["GCHARLIE", "GALICE", "GBOB"] {
+            repo::apply_employer_delta(&pool, address, 100, 0)
+                .await
+                .unwrap();
+        }
+
+        assert_eq!(repo::count_employers(&pool).await.unwrap(), 3);
+
+        let page1 = repo::list_employers(&pool, 2, 0).await.unwrap();
+        assert_eq!(
+            page1.iter().map(|e| e.address.as_str()).collect::<Vec<_>>(),
+            vec!["GALICE", "GBOB"]
+        );
+
+        let page2 = repo::list_employers(&pool, 2, 2).await.unwrap();
+        assert_eq!(
+            page2.iter().map(|e| e.address.as_str()).collect::<Vec<_>>(),
+            vec!["GCHARLIE"]
+        );
+    }
 }
