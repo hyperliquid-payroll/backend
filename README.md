@@ -58,6 +58,7 @@ see the comment on that function.
 | `GET /employers?limit=&offset=` | Paginated list of every indexed employer, with a total count. |
 | `GET /employers/:address` | Indexed treasury balance + yield shares. |
 | `GET /employers/:address/employees` | That employer's active streams. |
+| `GET /employees?limit=&offset=` | Paginated list of active employees across every employer. |
 | `GET /employees/:address` | A stream's config plus an estimated claimable amount. |
 | `GET /events?limit=` | Raw indexed event log, newest first. |
 | `POST /withdrawals` | `{employee, amount, asset_code}` -> starts a SEP-24 interactive withdrawal. |
