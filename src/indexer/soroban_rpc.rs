@@ -6,6 +6,13 @@
 use anyhow::{anyhow, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::time::Duration;
+
+/// Unlike an HTTP route, nothing wraps the indexer's poll loop in a
+/// request-level timeout, so without a client-side one a hung RPC node
+/// would stall indexing forever rather than erroring out and retrying on
+/// the next poll interval.
+const RPC_REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 
 pub struct SorobanRpcClient {
     http: reqwest::Client,
@@ -53,7 +60,10 @@ struct JsonRpcRequest<'a> {
 impl SorobanRpcClient {
     pub fn new(base_url: impl Into<String>) -> Self {
         Self {
-            http: reqwest::Client::new(),
+            http: reqwest::Client::builder()
+                .timeout(RPC_REQUEST_TIMEOUT)
+                .build()
+                .expect("reqwest client with just a timeout should always build"),
             base_url: base_url.into(),
         }
     }
@@ -194,5 +204,35 @@ mod tests {
         let result = client.get_latest_ledger().await;
         assert!(result.is_err());
         assert!(result.unwrap_err().to_string().contains("invalid request"));
+    }
+
+    #[tokio::test]
+    async fn a_hung_rpc_node_times_out_instead_of_hanging_forever() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(json!({ "jsonrpc": "2.0", "id": 1, "result": { "sequence": 1 } }))
+                    .set_delay(Duration::from_secs(60)),
+            )
+            .mount(&server)
+            .await;
+
+        // A client built with its own short timeout, to keep this test
+        // fast rather than waiting out the real 15s production value.
+        let client = SorobanRpcClient {
+            http: reqwest::Client::builder()
+                .timeout(Duration::from_millis(100))
+                .build()
+                .unwrap(),
+            base_url: server.uri(),
+        };
+
+        let result = tokio::time::timeout(Duration::from_secs(2), client.get_latest_ledger())
+            .await
+            .expect("get_latest_ledger should return via reqwest's own timeout, not hang");
+
+        assert!(result.is_err(), "expected a client-side timeout error");
     }
 }
