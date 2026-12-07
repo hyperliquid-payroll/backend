@@ -25,8 +25,9 @@ async fn main() -> anyhow::Result<()> {
     let indexer_pool = pool.clone();
     let vault_contract_id = cfg.vault_contract_id.clone();
     let poll_interval = Duration::from_secs(cfg.poll_interval_secs);
-    tokio::spawn(async move {
-        indexer::poll::run(indexer_pool, rpc, vault_contract_id, poll_interval).await;
+    let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
+    let indexer_handle = tokio::spawn(async move {
+        indexer::poll::run(indexer_pool, rpc, vault_contract_id, poll_interval, shutdown_rx).await;
     });
 
     let app_state = state::AppState {
@@ -39,8 +40,15 @@ async fn main() -> anyhow::Result<()> {
     tracing::info!("treasury-router listening on {}", cfg.bind_addr);
     let listener = tokio::net::TcpListener::bind(&cfg.bind_addr).await?;
     axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
+        .with_graceful_shutdown(async move {
+            shutdown_signal().await;
+            let _ = shutdown_tx.send(true);
+        })
         .await?;
+
+    if let Err(err) = indexer_handle.await {
+        tracing::error!(error = %err, "indexer task panicked during shutdown");
+    }
     Ok(())
 }
 

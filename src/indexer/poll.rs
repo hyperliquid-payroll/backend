@@ -4,6 +4,7 @@
 use std::time::Duration;
 
 use sqlx::SqlitePool;
+use tokio::sync::watch;
 
 use super::soroban_rpc::{RawEvent, SorobanRpcClient};
 use super::{apply, events, xdr_decode};
@@ -11,13 +12,18 @@ use crate::db::repo;
 
 const EVENTS_PER_PAGE: u32 = 100;
 
+/// Polls forever on `poll_interval` until `shutdown` carries `true`, at
+/// which point the loop exits promptly instead of being dropped mid-poll
+/// when the process shuts down - matching the same graceful-shutdown
+/// behavior as the HTTP server.
 pub async fn run(
     pool: SqlitePool,
     rpc: SorobanRpcClient,
     contract_id: String,
     poll_interval: Duration,
+    mut shutdown: watch::Receiver<bool>,
 ) {
-    loop {
+    while !*shutdown.borrow() {
         match run_once(&pool, &rpc, &contract_id).await {
             Ok(processed) if processed > 0 => {
                 tracing::info!(processed, "indexed new vault events");
@@ -25,8 +31,12 @@ pub async fn run(
             Ok(_) => {}
             Err(err) => tracing::error!(error = %err, "indexer poll failed; will retry"),
         }
-        tokio::time::sleep(poll_interval).await;
+        tokio::select! {
+            _ = tokio::time::sleep(poll_interval) => {}
+            _ = shutdown.changed() => {}
+        }
     }
+    tracing::info!("indexer loop shut down cleanly");
 }
 
 /// Runs a single poll cycle. Returns how many events were processed.
@@ -191,6 +201,44 @@ mod tests {
         let logged = repo::list_recent_events(&pool, 10, 0).await.unwrap();
         assert_eq!(logged.len(), 1);
         assert_eq!(logged[0].event_type, "deposit");
+    }
+
+    #[tokio::test]
+    async fn run_exits_promptly_once_shutdown_is_signaled() {
+        let pool = db::connect("sqlite::memory:").await.unwrap();
+        let server = MockServer::start().await;
+
+        Mock::given(method("POST"))
+            .and(path("/"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "jsonrpc": "2.0", "id": 1,
+                "result": { "sequence": 1000, "latestLedger": 1000, "events": [] },
+            })))
+            .mount(&server)
+            .await;
+
+        let rpc = SorobanRpcClient::new(server.uri());
+        let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
+
+        // A poll_interval far longer than this test's timeout: if shutdown
+        // weren't observed, the loop would still be asleep when we check.
+        let handle = tokio::spawn(run(
+            pool,
+            rpc,
+            "CCONTRACT".to_string(),
+            Duration::from_secs(3600),
+            shutdown_rx,
+        ));
+
+        // Give the loop one chance to complete its first poll and reach
+        // the sleep/shutdown select.
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        shutdown_tx.send(true).unwrap();
+
+        tokio::time::timeout(Duration::from_secs(1), handle)
+            .await
+            .expect("indexer loop did not exit promptly after shutdown")
+            .unwrap();
     }
 
     #[tokio::test]
