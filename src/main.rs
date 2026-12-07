@@ -1,6 +1,7 @@
 mod config;
 mod db;
 mod error;
+mod indexer;
 mod routes;
 
 use axum::Router;
