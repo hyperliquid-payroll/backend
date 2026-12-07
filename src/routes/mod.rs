@@ -10,8 +10,10 @@ mod withdrawals;
 use std::time::Duration;
 
 use axum::Router;
+use tower::ServiceBuilder;
 use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::limit::RequestBodyLimitLayer;
+use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer};
 use tower_http::timeout::TimeoutLayer;
 use tower_http::trace::TraceLayer;
 
@@ -50,6 +52,13 @@ pub fn router_with_timeout(
         None => CorsLayer::permissive(),
     };
 
+    // A single combined layer so these two stay correctly nested
+    // (set-before-propagate) regardless of where this is slotted in
+    // relative to the other layers below.
+    let request_id = ServiceBuilder::new()
+        .layer(SetRequestIdLayer::x_request_id(MakeRequestUuid))
+        .layer(PropagateRequestIdLayer::x_request_id());
+
     Router::new()
         .merge(health::router())
         .merge(employers::router())
@@ -61,5 +70,6 @@ pub fn router_with_timeout(
         .layer(RequestBodyLimitLayer::new(MAX_REQUEST_BODY_BYTES))
         .layer(TimeoutLayer::new(request_timeout))
         .layer(TraceLayer::new_for_http())
+        .layer(request_id)
         .layer(cors)
 }
