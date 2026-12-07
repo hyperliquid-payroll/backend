@@ -2,6 +2,7 @@ use axum::extract::{Path, Query, State};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
+use utoipa::{IntoParams, ToSchema};
 
 use crate::anchor::InteractiveWithdrawRequest;
 use crate::db::models::{Withdrawal, WithdrawalStatus};
@@ -17,13 +18,20 @@ pub fn router() -> Router<AppState> {
         .route("/employees/:address/withdrawals", get(list_withdrawals))
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 struct CreateWithdrawalRequest {
     employee: String,
     amount: String,
     asset_code: String,
 }
 
+#[utoipa::path(post, path = "/withdrawals", tag = "withdrawals",
+    request_body = CreateWithdrawalRequest,
+    responses(
+        (status = 200, description = "Withdrawal recorded (status reflects whether the anchor call succeeded)", body = Withdrawal),
+        (status = 400, description = "Invalid address, amount, or asset_code"),
+    ),
+)]
 async fn create_withdrawal(
     State(state): State<AppState>,
     Json(req): Json<CreateWithdrawalRequest>,
@@ -101,12 +109,23 @@ async fn create_withdrawal(
     Ok(Json(withdrawal))
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, IntoParams)]
 struct GetWithdrawalQuery {
     #[serde(default)]
     refresh: bool,
 }
 
+#[utoipa::path(get, path = "/withdrawals/{id}", tag = "withdrawals",
+    params(
+        ("id" = String, Path, description = "Withdrawal id"),
+        GetWithdrawalQuery,
+    ),
+    responses(
+        (status = 200, description = "Withdrawal status", body = Withdrawal),
+        (status = 404, description = "No such withdrawal"),
+        (status = 502, description = "refresh=true and the anchor call failed"),
+    ),
+)]
 async fn get_withdrawal(
     State(state): State<AppState>,
     Path(id): Path<String>,
@@ -153,6 +172,10 @@ fn map_anchor_status(sep24_status: &str) -> WithdrawalStatus {
     }
 }
 
+#[utoipa::path(get, path = "/employees/{address}/withdrawals", tag = "withdrawals",
+    params(("address" = String, Path, description = "Employee's Stellar address")),
+    responses((status = 200, description = "That employee's withdrawal history", body = [Withdrawal])),
+)]
 async fn list_withdrawals(
     State(state): State<AppState>,
     Path(address): Path<String>,
