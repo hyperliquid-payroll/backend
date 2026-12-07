@@ -35,7 +35,8 @@ src/
     poll.rs         The loop: fetch -> decode -> apply -> log -> advance cursor
   anchor/
     mod.rs      SEP-24 client: start an interactive withdrawal, poll status
-  routes/       employers, employees, events, withdrawals, health
+  validation.rs Stellar address validation at the API boundary
+  routes/       employers, employees, events, status, withdrawals, health
 ```
 
 ## Why amounts are strings
@@ -53,6 +54,8 @@ see the comment on that function.
 | Route | What |
 |---|---|
 | `GET /healthz` | Liveness check. |
+| `GET /status` | Indexer health: last indexed ledger, last event's indexed-at time. |
+| `GET /employers?limit=&offset=` | Paginated list of every indexed employer, with a total count. |
 | `GET /employers/:address` | Indexed treasury balance + yield shares. |
 | `GET /employers/:address/employees` | That employer's active streams. |
 | `GET /employees/:address` | A stream's config plus an estimated claimable amount. |
@@ -60,6 +63,15 @@ see the comment on that function.
 | `POST /withdrawals` | `{employee, amount, asset_code}` -> starts a SEP-24 interactive withdrawal. |
 | `GET /withdrawals/:id?refresh=true` | Withdrawal status; `refresh` polls the anchor for the latest. |
 | `GET /employees/:address/withdrawals` | A worker's withdrawal history. |
+
+Every address input is validated as a real Stellar strkey (prefix,
+length, checksum) before it reaches a handler. Every error response is
+`{"error": "...", "code": "NOT_FOUND" | "BAD_REQUEST" | "UPSTREAM_ERROR" | "INTERNAL_ERROR"}`
+- branch on `code`, not the free-text message.
+
+The router also carries CORS (configurable via `CORS_ALLOWED_ORIGIN`,
+open by default), a 64KiB request body cap, a 15s request timeout, and
+request tracing.
 
 ## Getting started
 
@@ -69,9 +81,19 @@ cargo run
 ```
 
 ```bash
-cargo test                        # 37 tests: unit + db + HTTP integration
+cargo test                        # unit + db + HTTP integration tests
 cargo clippy --all-targets -- -D warnings
 ```
+
+### Docker
+
+```bash
+docker build -t treasury-router .
+docker run --env-file .env -p 8080:8080 treasury-router
+```
+
+Multi-stage build; `docker stop` sends SIGTERM, which triggers the
+graceful shutdown in `main.rs` so in-flight requests finish draining.
 
 ## Status
 
