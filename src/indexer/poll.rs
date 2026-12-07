@@ -188,7 +188,7 @@ mod tests {
         let row = repo::get_employer(&pool, &employer).await.unwrap().unwrap();
         assert_eq!(row.balance, "1000");
 
-        let logged = repo::list_recent_events(&pool, 10).await.unwrap();
+        let logged = repo::list_recent_events(&pool, 10, 0).await.unwrap();
         assert_eq!(logged.len(), 1);
         assert_eq!(logged[0].event_type, "deposit");
     }

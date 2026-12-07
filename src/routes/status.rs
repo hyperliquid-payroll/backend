@@ -23,7 +23,7 @@ struct StatusView {
 
 async fn status(State(state): State<AppState>) -> Result<Json<StatusView>, AppError> {
     let last_indexed_ledger = repo::get_cursor(&state.pool).await?;
-    let last_event_indexed_at = repo::list_recent_events(&state.pool, 1)
+    let last_event_indexed_at = repo::list_recent_events(&state.pool, 1, 0)
         .await?
         .into_iter()
         .next()
