@@ -4,12 +4,26 @@ mod error;
 mod indexer;
 mod routes;
 
+use std::time::Duration;
+
 use axum::Router;
+
+use indexer::soroban_rpc::SorobanRpcClient;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt::init();
     let cfg = config::Config::from_env()?;
+
+    let pool = db::connect(&cfg.database_url).await?;
+
+    let rpc = SorobanRpcClient::new(cfg.soroban_rpc_url.clone());
+    let indexer_pool = pool.clone();
+    let vault_contract_id = cfg.vault_contract_id.clone();
+    let poll_interval = Duration::from_secs(cfg.poll_interval_secs);
+    tokio::spawn(async move {
+        indexer::poll::run(indexer_pool, rpc, vault_contract_id, poll_interval).await;
+    });
 
     let app = Router::new().merge(routes::router());
 
