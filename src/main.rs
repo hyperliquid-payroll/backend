@@ -5,6 +5,7 @@ mod error;
 mod indexer;
 mod routes;
 mod state;
+mod validation;
 
 use std::time::Duration;
 
