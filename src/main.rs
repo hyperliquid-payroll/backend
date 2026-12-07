@@ -1,8 +1,10 @@
+mod anchor;
 mod config;
 mod db;
 mod error;
 mod indexer;
 mod routes;
+mod state;
 
 use std::time::Duration;
 
