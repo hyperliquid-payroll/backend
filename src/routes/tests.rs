@@ -228,6 +228,32 @@ async fn employer_and_their_employees_round_trip() {
 }
 
 #[tokio::test]
+async fn list_employers_paginates_and_reports_total() {
+    let state = test_state("http://unused.example").await;
+    for i in 1..=3u8 {
+        repo::apply_employer_delta(&state.pool, &fake_address(i), 100, 0)
+            .await
+            .unwrap();
+    }
+    let app = router(state, None);
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/employers?limit=2&offset=0")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = body_json(response).await;
+    assert_eq!(body["total"], 3);
+    assert_eq!(body["employers"].as_array().unwrap().len(), 2);
+}
+
+#[tokio::test]
 async fn create_withdrawal_calls_the_anchor_and_stores_the_interactive_url() {
     let anchor_server = MockServer::start().await;
     Mock::given(method("POST"))
