@@ -14,7 +14,7 @@ pub fn router() -> Router<AppState> {
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
-struct ListEventsQuery {
+pub(crate) struct ListEventsQuery {
     #[serde(default = "default_limit")]
     limit: i64,
     #[serde(default)]
@@ -28,7 +28,7 @@ fn default_limit() -> i64 {
 const MAX_LIMIT: i64 = 500;
 
 #[derive(Debug, Serialize, ToSchema)]
-struct ListEventsResponse {
+pub(crate) struct ListEventsResponse {
     events: Vec<VaultEvent>,
     total: i64,
 }
@@ -37,7 +37,7 @@ struct ListEventsResponse {
     params(ListEventsQuery),
     responses((status = 200, description = "Raw indexed event log, newest first", body = ListEventsResponse)),
 )]
-async fn list_events(
+pub(crate) async fn list_events(
     State(state): State<AppState>,
     Query(query): Query<ListEventsQuery>,
 ) -> Result<Json<ListEventsResponse>, AppError> {

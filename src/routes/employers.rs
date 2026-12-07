@@ -24,7 +24,7 @@ pub fn router() -> Router<AppState> {
         (status = 400, description = "Malformed address"),
     ),
 )]
-async fn get_employer(
+pub(crate) async fn get_employer(
     State(state): State<AppState>,
     Path(address): Path<String>,
 ) -> Result<Json<Employer>, AppError> {
@@ -36,7 +36,7 @@ async fn get_employer(
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
-struct ListEmployersQuery {
+pub(crate) struct ListEmployersQuery {
     #[serde(default = "default_limit")]
     limit: i64,
     #[serde(default)]
@@ -50,7 +50,7 @@ fn default_limit() -> i64 {
 const MAX_LIMIT: i64 = 500;
 
 #[derive(Debug, Serialize, ToSchema)]
-struct ListEmployersResponse {
+pub(crate) struct ListEmployersResponse {
     employers: Vec<Employer>,
     total: i64,
 }
@@ -59,7 +59,7 @@ struct ListEmployersResponse {
     params(ListEmployersQuery),
     responses((status = 200, description = "Paginated employer list", body = ListEmployersResponse)),
 )]
-async fn list_employers(
+pub(crate) async fn list_employers(
     State(state): State<AppState>,
     Query(query): Query<ListEmployersQuery>,
 ) -> Result<Json<ListEmployersResponse>, AppError> {

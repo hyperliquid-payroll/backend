@@ -21,7 +21,7 @@ pub fn router() -> Router<AppState> {
 }
 
 #[derive(Debug, Serialize, ToSchema)]
-struct EmployeeView {
+pub(crate) struct EmployeeView {
     #[serde(flatten)]
     employee: Employee,
     /// Streamed since last_claim_time, capped at the employer's current
@@ -32,7 +32,7 @@ struct EmployeeView {
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
-struct ListEmployeesQuery {
+pub(crate) struct ListEmployeesQuery {
     #[serde(default)]
     now: Option<i64>,
 }
@@ -48,7 +48,7 @@ struct ListEmployeesQuery {
         (status = 400, description = "Malformed address"),
     ),
 )]
-async fn get_employee(
+pub(crate) async fn get_employee(
     State(state): State<AppState>,
     Path(address): Path<String>,
     Query(query): Query<ListEmployeesQuery>,
@@ -70,7 +70,7 @@ async fn get_employee(
     params(("address" = String, Path, description = "Employer's Stellar address")),
     responses((status = 200, description = "That employer's active streams", body = [EmployeeView])),
 )]
-async fn list_employees_for_employer(
+pub(crate) async fn list_employees_for_employer(
     State(state): State<AppState>,
     Path(employer_address): Path<String>,
 ) -> Result<Json<Vec<EmployeeView>>, AppError> {
@@ -85,7 +85,7 @@ async fn list_employees_for_employer(
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
-struct ListAllEmployeesQuery {
+pub(crate) struct ListAllEmployeesQuery {
     #[serde(default = "default_limit")]
     limit: i64,
     #[serde(default)]
@@ -99,7 +99,7 @@ fn default_limit() -> i64 {
 const MAX_LIMIT: i64 = 500;
 
 #[derive(Debug, Serialize, ToSchema)]
-struct ListAllEmployeesResponse {
+pub(crate) struct ListAllEmployeesResponse {
     employees: Vec<EmployeeView>,
     total: i64,
 }
@@ -112,7 +112,7 @@ struct ListAllEmployeesResponse {
     params(ListAllEmployeesQuery),
     responses((status = 200, description = "Paginated employee list", body = ListAllEmployeesResponse)),
 )]
-async fn list_all_employees(
+pub(crate) async fn list_all_employees(
     State(state): State<AppState>,
     Query(query): Query<ListAllEmployeesQuery>,
 ) -> Result<Json<ListAllEmployeesResponse>, AppError> {

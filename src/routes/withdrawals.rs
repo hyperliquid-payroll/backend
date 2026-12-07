@@ -19,7 +19,7 @@ pub fn router() -> Router<AppState> {
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
-struct CreateWithdrawalRequest {
+pub(crate) struct CreateWithdrawalRequest {
     employee: String,
     amount: String,
     asset_code: String,
@@ -32,7 +32,7 @@ struct CreateWithdrawalRequest {
         (status = 400, description = "Invalid address, amount, or asset_code"),
     ),
 )]
-async fn create_withdrawal(
+pub(crate) async fn create_withdrawal(
     State(state): State<AppState>,
     Json(req): Json<CreateWithdrawalRequest>,
 ) -> Result<Json<Withdrawal>, AppError> {
@@ -110,7 +110,7 @@ async fn create_withdrawal(
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
-struct GetWithdrawalQuery {
+pub(crate) struct GetWithdrawalQuery {
     #[serde(default)]
     refresh: bool,
 }
@@ -126,7 +126,7 @@ struct GetWithdrawalQuery {
         (status = 502, description = "refresh=true and the anchor call failed"),
     ),
 )]
-async fn get_withdrawal(
+pub(crate) async fn get_withdrawal(
     State(state): State<AppState>,
     Path(id): Path<String>,
     Query(query): Query<GetWithdrawalQuery>,
@@ -176,7 +176,7 @@ fn map_anchor_status(sep24_status: &str) -> WithdrawalStatus {
     params(("address" = String, Path, description = "Employee's Stellar address")),
     responses((status = 200, description = "That employee's withdrawal history", body = [Withdrawal])),
 )]
-async fn list_withdrawals(
+pub(crate) async fn list_withdrawals(
     State(state): State<AppState>,
     Path(address): Path<String>,
 ) -> Result<Json<Vec<Withdrawal>>, AppError> {

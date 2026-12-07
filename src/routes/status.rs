@@ -25,7 +25,7 @@ pub struct StatusView {
 #[utoipa::path(get, path = "/status", tag = "status", responses(
     (status = 200, description = "Indexer health", body = StatusView),
 ))]
-async fn status(State(state): State<AppState>) -> Result<Json<StatusView>, AppError> {
+pub(crate) async fn status(State(state): State<AppState>) -> Result<Json<StatusView>, AppError> {
     let last_indexed_ledger = repo::get_cursor(&state.pool).await?;
     let last_event_indexed_at = repo::list_recent_events(&state.pool, 1, 0)
         .await?

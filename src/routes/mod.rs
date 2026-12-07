@@ -1,11 +1,11 @@
-mod employees;
-mod employers;
-mod events;
-mod health;
-mod status;
+pub(crate) mod employees;
+pub(crate) mod employers;
+pub(crate) mod events;
+pub(crate) mod health;
+pub(crate) mod status;
 #[cfg(test)]
 mod tests;
-mod withdrawals;
+pub(crate) mod withdrawals;
 
 use std::time::Duration;
 
@@ -16,7 +16,10 @@ use tower_http::limit::RequestBodyLimitLayer;
 use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer};
 use tower_http::timeout::TimeoutLayer;
 use tower_http::trace::TraceLayer;
+use utoipa::OpenApi;
+use utoipa_swagger_ui::SwaggerUi;
 
+use crate::openapi::ApiDoc;
 use crate::state::AppState;
 
 /// No request body here is legitimately large (withdrawal requests are a
@@ -59,6 +62,8 @@ pub fn router_with_timeout(
         .layer(SetRequestIdLayer::x_request_id(MakeRequestUuid))
         .layer(PropagateRequestIdLayer::x_request_id());
 
+    let swagger = SwaggerUi::new("/swagger-ui").url("/api-docs/openapi.json", ApiDoc::openapi());
+
     Router::new()
         .merge(health::router())
         .merge(employers::router())
@@ -66,6 +71,7 @@ pub fn router_with_timeout(
         .merge(events::router())
         .merge(status::router())
         .merge(withdrawals::router())
+        .merge(Router::<AppState>::from(swagger))
         .with_state(state)
         .layer(RequestBodyLimitLayer::new(MAX_REQUEST_BODY_BYTES))
         .layer(TimeoutLayer::new(request_timeout))
