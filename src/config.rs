@@ -1,8 +1,16 @@
-use anyhow::Result;
+use anyhow::{Context, Result};
 
 pub struct Config {
     pub bind_addr: String,
+    pub database_url: String,
     pub soroban_rpc_url: String,
+    pub network_passphrase: String,
+    /// Contract address of the deployed payroll_vault instance to index.
+    pub vault_contract_id: String,
+    /// How often the indexer polls Soroban RPC for new events.
+    pub poll_interval_secs: u64,
+    /// Base URL of the SEP-24 anchor withdrawals are brokered through.
+    pub anchor_base_url: String,
 }
 
 impl Config {
@@ -10,8 +18,20 @@ impl Config {
         dotenvy::dotenv().ok();
         Ok(Self {
             bind_addr: std::env::var("BIND_ADDR").unwrap_or_else(|_| "0.0.0.0:8080".into()),
+            database_url: std::env::var("DATABASE_URL")
+                .unwrap_or_else(|_| "sqlite://treasury-router.db".into()),
             soroban_rpc_url: std::env::var("SOROBAN_RPC_URL")
                 .unwrap_or_else(|_| "https://soroban-testnet.stellar.org".into()),
+            network_passphrase: std::env::var("STELLAR_NETWORK_PASSPHRASE")
+                .unwrap_or_else(|_| "Test SDF Network ; September 2015".into()),
+            vault_contract_id: std::env::var("VAULT_CONTRACT_ID")
+                .context("VAULT_CONTRACT_ID must be set to the deployed payroll_vault address")?,
+            poll_interval_secs: std::env::var("POLL_INTERVAL_SECS")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(5),
+            anchor_base_url: std::env::var("ANCHOR_BASE_URL")
+                .unwrap_or_else(|_| "https://testanchor.stellar.org".into()),
         })
     }
 }
