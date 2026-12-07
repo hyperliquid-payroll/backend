@@ -7,6 +7,9 @@ pub fn router() -> Router<AppState> {
     Router::new().route("/healthz", get(health))
 }
 
+#[utoipa::path(get, path = "/healthz", tag = "health", responses(
+    (status = 200, description = "Service is up", body = Value),
+))]
 async fn health() -> Json<Value> {
     Json(json!({ "service": "treasury-router", "status": "ok" }))
 }
