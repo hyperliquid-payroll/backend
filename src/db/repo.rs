@@ -177,11 +177,25 @@ pub async fn insert_vault_event(
     Ok(result.last_insert_rowid())
 }
 
-pub async fn list_recent_events(pool: &SqlitePool, limit: i64) -> sqlx::Result<Vec<VaultEvent>> {
-    sqlx::query_as::<_, VaultEvent>("SELECT * FROM vault_events ORDER BY id DESC LIMIT ?1")
-        .bind(limit)
-        .fetch_all(pool)
-        .await
+pub async fn list_recent_events(
+    pool: &SqlitePool,
+    limit: i64,
+    offset: i64,
+) -> sqlx::Result<Vec<VaultEvent>> {
+    sqlx::query_as::<_, VaultEvent>(
+        "SELECT * FROM vault_events ORDER BY id DESC LIMIT ?1 OFFSET ?2",
+    )
+    .bind(limit)
+    .bind(offset)
+    .fetch_all(pool)
+    .await
+}
+
+pub async fn count_events(pool: &SqlitePool) -> sqlx::Result<i64> {
+    let row: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM vault_events")
+        .fetch_one(pool)
+        .await?;
+    Ok(row.0)
 }
 
 pub async fn get_cursor(pool: &SqlitePool) -> sqlx::Result<Option<i64>> {
