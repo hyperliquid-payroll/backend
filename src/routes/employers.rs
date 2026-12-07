@@ -2,6 +2,7 @@ use axum::extract::{Path, Query, State};
 use axum::routing::get;
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
+use utoipa::{IntoParams, ToSchema};
 
 use crate::db::models::Employer;
 use crate::db::repo;
@@ -15,6 +16,14 @@ pub fn router() -> Router<AppState> {
         .route("/employers", get(list_employers))
 }
 
+#[utoipa::path(get, path = "/employers/{address}", tag = "employers",
+    params(("address" = String, Path, description = "Stellar address")),
+    responses(
+        (status = 200, description = "Indexed employer", body = Employer),
+        (status = 404, description = "Not indexed"),
+        (status = 400, description = "Malformed address"),
+    ),
+)]
 async fn get_employer(
     State(state): State<AppState>,
     Path(address): Path<String>,
@@ -26,7 +35,7 @@ async fn get_employer(
         .ok_or_else(|| AppError::NotFound(format!("no employer indexed for {address}")))
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, IntoParams)]
 struct ListEmployersQuery {
     #[serde(default = "default_limit")]
     limit: i64,
@@ -40,12 +49,16 @@ fn default_limit() -> i64 {
 
 const MAX_LIMIT: i64 = 500;
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 struct ListEmployersResponse {
     employers: Vec<Employer>,
     total: i64,
 }
 
+#[utoipa::path(get, path = "/employers", tag = "employers",
+    params(ListEmployersQuery),
+    responses((status = 200, description = "Paginated employer list", body = ListEmployersResponse)),
+)]
 async fn list_employers(
     State(state): State<AppState>,
     Query(query): Query<ListEmployersQuery>,
