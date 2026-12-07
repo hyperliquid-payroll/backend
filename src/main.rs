@@ -3,6 +3,7 @@ mod config;
 mod db;
 mod error;
 mod indexer;
+mod openapi;
 mod routes;
 mod state;
 mod validation;
