@@ -10,6 +10,11 @@
 //! obtained here. See ANCHOR_AUTH_TOKEN in .env.example.
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
+use std::time::Duration;
+
+/// reqwest's default client has no timeout at all, so a hung or
+/// slow-walking anchor would otherwise hold the request open indefinitely.
+const ANCHOR_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Clone)]
 pub struct AnchorClient {
@@ -48,7 +53,10 @@ struct TransactionEnvelope {
 impl AnchorClient {
     pub fn new(base_url: impl Into<String>) -> Self {
         Self {
-            http: reqwest::Client::new(),
+            http: reqwest::Client::builder()
+                .timeout(ANCHOR_REQUEST_TIMEOUT)
+                .build()
+                .expect("reqwest client with just a timeout should always build"),
             base_url: base_url.into(),
         }
     }
@@ -157,6 +165,41 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(tx.status, "completed");
+    }
+
+    #[tokio::test]
+    async fn a_hung_anchor_times_out_instead_of_hanging_forever() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/transaction"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({
+                        "transaction": { "id": "anchor-tx-1", "status": "completed" },
+                    }))
+                    .set_delay(Duration::from_secs(60)),
+            )
+            .mount(&server)
+            .await;
+
+        // A client built with its own short timeout, to keep this test
+        // fast rather than waiting out the real 10s production value.
+        let client = AnchorClient {
+            http: reqwest::Client::builder()
+                .timeout(Duration::from_millis(100))
+                .build()
+                .unwrap(),
+            base_url: server.uri(),
+        };
+
+        let result = tokio::time::timeout(
+            Duration::from_secs(2),
+            client.get_transaction("anchor-tx-1", "test-jwt"),
+        )
+        .await
+        .expect("get_transaction should return on its own via reqwest's timeout, not hang until this outer timeout");
+
+        assert!(result.is_err(), "expected a client-side timeout error");
     }
 
     #[tokio::test]
