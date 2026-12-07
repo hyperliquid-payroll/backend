@@ -86,6 +86,48 @@ async fn cors_can_be_pinned_to_a_specific_origin() {
 }
 
 #[tokio::test]
+async fn each_response_carries_a_unique_x_request_id() {
+    let state = test_state("http://unused.example").await;
+    let app = router(state, None);
+
+    let first = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/healthz")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let second = app
+        .oneshot(
+            Request::builder()
+                .uri("/healthz")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    let first_id = first
+        .headers()
+        .get("x-request-id")
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_string();
+    let second_id = second
+        .headers()
+        .get("x-request-id")
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_string();
+    assert_ne!(first_id, second_id);
+}
+
+#[tokio::test]
 async fn healthz_returns_ok() {
     let state = test_state("http://unused.example").await;
     let app = router(state, None);
