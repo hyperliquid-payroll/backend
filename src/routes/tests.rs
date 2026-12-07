@@ -199,6 +199,25 @@ async fn healthz_returns_ok() {
 }
 
 #[tokio::test]
+async fn healthz_reports_503_when_the_database_is_unreachable() {
+    let state = test_state("http://unused.example").await;
+    state.pool.close().await;
+    let app = router(state, None);
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/healthz")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+}
+
+#[tokio::test]
 async fn list_events_paginates_newest_first_with_total() {
     let state = test_state("http://unused.example").await;
     for i in 1..=3 {
