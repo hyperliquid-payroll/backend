@@ -99,7 +99,28 @@ docker run --env-file .env -p 8080:8080 treasury-router
 ```
 
 Multi-stage build; `docker stop` sends SIGTERM, which triggers the
-graceful shutdown in `main.rs` so in-flight requests finish draining.
+graceful shutdown in `main.rs` - both the HTTP server (in-flight
+requests finish draining) and the indexer's poll loop (it finishes its
+current cycle and exits, rather than being dropped mid-poll) wait on
+the same signal before the process exits.
+
+### Resilience notes
+
+A few things worth knowing if you're operating this service, not just
+reading its routes:
+
+- The sqlite pool runs in WAL mode with a 5s `busy_timeout`, so the
+  indexer's writes and an API request's writes don't fail outright
+  under concurrent access - the default journal mode fails fast with
+  "database is locked" under exactly this kind of contention.
+- Both outbound HTTP clients (the Soroban RPC client and the anchor
+  client) have an explicit request timeout (15s and 10s respectively).
+  reqwest has none by default, which would otherwise let a hung
+  upstream stall the indexer's poll loop indefinitely - nothing else
+  wraps that background loop in a timeout the way `TimeoutLayer` wraps
+  HTTP routes.
+- `POLL_INTERVAL_SECS=0` is clamped up to 1s rather than honored
+  literally, to avoid busy-looping against the RPC endpoint.
 
 ## Status
 
